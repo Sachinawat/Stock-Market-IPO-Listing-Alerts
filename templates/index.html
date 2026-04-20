@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>NSE Listing Checker</title>
+</head>
+<body>
+
+<h2>NSE New Listings</h2>
+
+
+<button onclick="check()">Check Now</button>
+<input type="email" id="receiver" placeholder="Enter receiver email" style="margin-left:10px;">
+<button onclick="sendEmail()">Send</button>
+
+<div id="output"></div>
+
+<script>
+let listings = [];
+
+function isWithinLastMonth(dateStr) {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const oneMonthAgo = new Date();
+    oneMonthAgo.setMonth(now.getMonth() - 1);
+    return date >= oneMonthAgo && date <= now;
+}
+
+async function check() {
+    const res = await fetch('/check');
+    const result = await res.json();
+    let html = '';
+    if (result.data) {
+        // If result.data is a list, filter by month
+        if (Array.isArray(result.data)) {
+            listings = result.data.filter(l => isWithinLastMonth(l.time));
+        } else if (isWithinLastMonth(result.data.time)) {
+            listings = [result.data];
+        } else {
+            listings = [];
+        }
+        if (listings.length > 0) {
+            html += '<ul>';
+            listings.forEach(l => {
+                html += `<li><b>${l.company}</b> - ₹${l.price} - ${l.time} - ${l.industry}</li>`;
+            });
+            html += '</ul>';
+        } else {
+            html = '<i>No listings in the last month.</i>';
+        }
+    } else {
+        html = result.status || 'No new listings';
+        listings = [];
+    }
+    document.getElementById('output').innerHTML = html;
+}
+
+async function sendEmail() {
+    const receiver = document.getElementById('receiver').value;
+    if (!receiver) {
+        alert('Please enter a receiver email.');
+        return;
+    }
+    if (listings.length === 0) {
+        alert('No listings to send.');
+        return;
+    }
+    const res = await fetch('/send_email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ receiver, listings })
+    });
+    const result = await res.json();
+    alert(result.status);
+}
+</script>
+
+</body>
+</html>
